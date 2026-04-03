@@ -84,6 +84,47 @@ def serve_static(path):
     return send_from_directory('static', path)
 
 
+# --- Smart Router (fast keyword routing, no extra LLM call) ---
+def smart_route(message, history, search_results):
+    msg = message.lower()
+    context_parts = []
+    if search_results:
+        context_parts.append(f"Web Search Results:\n{search_results}")
+    memories = DB.search_memory(message[:100])
+    if memories:
+        mem_text = "\n".join([f"- {m['key']}: {m['value']}" for m in memories[:5]])
+        context_parts.append(f"Relevant Memories:\n{mem_text}")
+    context = "\n\n".join(context_parts) if context_parts else None
+
+    heavy_keywords = ["build me", "create a project", "scaffold", "full app",
+                      "build a", "gumawa ng project", "build an app", "make me a"]
+    if any(kw in msg for kw in heavy_keywords):
+        return orchestrator.route(message, conversation_history=history, search_results=search_results)
+
+    debug_keywords = ["fix", "bug", "error", "debug", "traceback", "exception", "not working", "ayusin"]
+    build_keywords = ["build", "scaffold", "generate project", "create app", "gumawa"]
+    search_keywords_agent = ["search", "research", "find info", "look up", "what is the latest"]
+    system_keywords = ["install", "deploy", "configure", "run command", "shell", "terminal"]
+
+    agent = None
+    if any(kw in msg for kw in debug_keywords):
+        agent = orchestrator.agents["debugger"]
+    elif any(kw in msg for kw in build_keywords):
+        agent = orchestrator.agents["builder"]
+    elif any(kw in msg for kw in search_keywords_agent):
+        agent = orchestrator.agents["researcher"]
+    elif any(kw in msg for kw in system_keywords):
+        agent = orchestrator.agents["system"]
+    else:
+        agent = orchestrator.agents["coder"]
+
+    result = agent.think(message, context=context, conversation_history=history)
+    result["tools_used"] = [agent.name]
+    result["project_name"] = None
+    result["task_summary"] = message[:100]
+    return result
+
+
 # --- Chat API ---
 @app.route('/api/chat', methods=['POST'])
 def chat():
@@ -114,12 +155,8 @@ def chat():
         if search_data["success"]:
             search_results = WebSearchTool.format_results(search_data)
 
-    # Route through orchestrator
-    result = orchestrator.route(
-        message,
-        conversation_history=history,
-        search_results=search_results
-    )
+    # Smart routing: skip orchestrator for simple prompts (1 LLM call instead of 2)
+    result = smart_route(message, history, search_results)
 
     ai_response = result["content"]
     agent_used = result.get("agent", "orchestrator")

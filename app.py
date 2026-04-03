@@ -85,12 +85,12 @@ def serve_static(path):
 
 
 # --- Smart Router (fast keyword routing, no extra LLM call) ---
-def smart_route(message, history, search_results):
+def smart_route(message, history, search_results, user_id=None):
     msg = message.lower()
     context_parts = []
     if search_results:
         context_parts.append(f"Web Search Results:\n{search_results}")
-    memories = DB.search_memory(message[:100])
+    memories = DB.search_memory(message[:100], user_id=user_id)
     if memories:
         mem_text = "\n".join([f"- {m['key']}: {m['value']}" for m in memories[:5]])
         context_parts.append(f"Relevant Memories:\n{mem_text}")
@@ -135,9 +135,14 @@ def chat():
     if not message:
         return jsonify({"error": "No message provided"}), 400
 
+    # Get current user for data isolation
+    token = request.headers.get('Authorization', '').replace('Bearer ', '')
+    current_user = validate_token(token)
+    user_id = current_user['id'] if current_user else None
+
     # Create or get conversation
     if not conversation_id:
-        conversation_id = DB.create_conversation(message[:50])
+        conversation_id = DB.create_conversation(message[:50], user_id=user_id)
 
     # Save user message
     DB.add_message(conversation_id, "user", message)
@@ -156,7 +161,7 @@ def chat():
             search_results = WebSearchTool.format_results(search_data)
 
     # Smart routing: skip orchestrator for simple prompts (1 LLM call instead of 2)
-    result = smart_route(message, history, search_results)
+    result = smart_route(message, history, search_results, user_id=user_id)
 
     ai_response = result["content"]
     agent_used = result.get("agent", "orchestrator")
@@ -166,7 +171,7 @@ def chat():
     # Handle project building
     project_id = None
     if project_name:
-        project_id = handle_project_creation(project_name, ai_response, result.get("task_summary", ""))
+        project_id = handle_project_creation(project_name, ai_response, result.get("task_summary", ""), user_id=user_id)
 
     # Save AI response
     DB.add_message(conversation_id, "assistant", ai_response,
@@ -174,7 +179,7 @@ def chat():
                    tokens_used=result.get("tokens", 0))
 
     # Auto-remember
-    MemoryManager.auto_remember(conversation_id, message, ai_response)
+    MemoryManager.auto_remember(conversation_id, message, ai_response, user_id=user_id)
 
     # Update conversation title if first message
     if len(history) <= 1:
@@ -191,9 +196,9 @@ def chat():
     })
 
 
-def handle_project_creation(project_name, ai_response, description):
+def handle_project_creation(project_name, ai_response, description, user_id=None):
     project_dir = os.path.join(Config.PROJECTS_DIR, project_name)
-    project_id = DB.create_project(project_name, description, project_dir)
+    project_id = DB.create_project(project_name, description, project_dir, user_id=user_id)
     DB.update_project_status(project_id, "building")
 
     # Parse code blocks from AI response and create files
@@ -220,7 +225,10 @@ def handle_project_creation(project_name, ai_response, description):
 # --- Conversations API ---
 @app.route('/api/conversations', methods=['GET'])
 def get_conversations():
-    return jsonify(DB.get_conversations())
+    token = request.headers.get('Authorization', '').replace('Bearer ', '')
+    user = validate_token(token)
+    user_id = user['id'] if user else None
+    return jsonify(DB.get_conversations(user_id=user_id))
 
 
 @app.route('/api/conversations/<cid>', methods=['GET'])
@@ -240,7 +248,10 @@ def delete_conversation(cid):
 # --- Projects API ---
 @app.route('/api/projects', methods=['GET'])
 def get_projects():
-    return jsonify(DB.get_projects())
+    token = request.headers.get('Authorization', '').replace('Bearer ', '')
+    user = validate_token(token)
+    user_id = user['id'] if user else None
+    return jsonify(DB.get_projects(user_id=user_id))
 
 
 @app.route('/api/projects/<pid>', methods=['GET'])
@@ -297,7 +308,10 @@ def download():
 @app.route('/api/memory', methods=['GET'])
 def get_memory():
     mem_type = request.args.get('type')
-    return jsonify(MemoryManager.recall_all(mem_type))
+    token = request.headers.get('Authorization', '').replace('Bearer ', '')
+    user = validate_token(token)
+    user_id = user['id'] if user else None
+    return jsonify(MemoryManager.recall_all(mem_type, user_id=user_id))
 
 
 @app.route('/api/memory', methods=['POST'])

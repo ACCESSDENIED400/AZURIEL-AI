@@ -20,6 +20,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS conversations (
             id TEXT PRIMARY KEY,
             title TEXT NOT NULL,
+            user_id TEXT,
             created_at TEXT DEFAULT (datetime('now')),
             updated_at TEXT DEFAULT (datetime('now'))
         );
@@ -39,6 +40,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS projects (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
+            user_id TEXT,
             description TEXT,
             path TEXT NOT NULL,
             tech_stack TEXT,
@@ -61,6 +63,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS memory (
             id TEXT PRIMARY KEY,
             type TEXT NOT NULL,
+            user_id TEXT,
             key TEXT NOT NULL,
             value TEXT NOT NULL,
             importance REAL DEFAULT 0.5,
@@ -101,23 +104,29 @@ class DB:
 
     # --- Conversations ---
     @staticmethod
-    def create_conversation(title="New Chat"):
+    def create_conversation(title="New Chat", user_id=None):
         conn = get_connection()
         cid = DB.new_id()
         conn.execute(
-            "INSERT INTO conversations (id, title) VALUES (?, ?)",
-            (cid, title)
+            "INSERT INTO conversations (id, title, user_id) VALUES (?, ?, ?)",
+            (cid, title, user_id)
         )
         conn.commit()
         conn.close()
         return cid
 
     @staticmethod
-    def get_conversations():
+    def get_conversations(user_id=None):
         conn = get_connection()
-        rows = conn.execute(
-            "SELECT id, title, created_at, updated_at FROM conversations ORDER BY updated_at DESC"
-        ).fetchall()
+        if user_id:
+            rows = conn.execute(
+                "SELECT id, title, created_at, updated_at FROM conversations WHERE user_id = ? ORDER BY updated_at DESC",
+                (user_id,)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, title, created_at, updated_at FROM conversations ORDER BY updated_at DESC"
+            ).fetchall()
         conn.close()
         return [{"id": r[0], "title": r[1], "created_at": r[2], "updated_at": r[3]} for r in rows]
 
@@ -181,23 +190,29 @@ class DB:
 
     # --- Projects ---
     @staticmethod
-    def create_project(name, description="", path="", tech_stack=None):
+    def create_project(name, description="", path="", tech_stack=None, user_id=None):
         conn = get_connection()
         pid = DB.new_id()
         conn.execute(
-            "INSERT INTO projects (id, name, description, path, tech_stack) VALUES (?, ?, ?, ?, ?)",
-            (pid, name, description, path, json.dumps(tech_stack or []))
+            "INSERT INTO projects (id, name, user_id, description, path, tech_stack) VALUES (?, ?, ?, ?, ?, ?)",
+            (pid, name, user_id, description, path, json.dumps(tech_stack or []))
         )
         conn.commit()
         conn.close()
         return pid
 
     @staticmethod
-    def get_projects():
+    def get_projects(user_id=None):
         conn = get_connection()
-        rows = conn.execute(
-            "SELECT id, name, description, tech_stack, status, created_at FROM projects ORDER BY created_at DESC"
-        ).fetchall()
+        if user_id:
+            rows = conn.execute(
+                "SELECT id, name, description, tech_stack, status, created_at FROM projects WHERE user_id = ? ORDER BY created_at DESC",
+                (user_id,)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, name, description, tech_stack, status, created_at FROM projects ORDER BY created_at DESC"
+            ).fetchall()
         conn.close()
         return [
             {"id": r[0], "name": r[1], "description": r[2],
@@ -251,11 +266,16 @@ class DB:
 
     # --- Memory ---
     @staticmethod
-    def save_memory(mem_type, key, value, importance=0.5):
+    def save_memory(mem_type, key, value, importance=0.5, user_id=None):
         conn = get_connection()
-        existing = conn.execute(
-            "SELECT id FROM memory WHERE key = ? AND type = ?", (key, mem_type)
-        ).fetchone()
+        if user_id:
+            existing = conn.execute(
+                "SELECT id FROM memory WHERE key = ? AND type = ? AND user_id = ?", (key, mem_type, user_id)
+            ).fetchone()
+        else:
+            existing = conn.execute(
+                "SELECT id FROM memory WHERE key = ? AND type = ?", (key, mem_type)
+            ).fetchone()
         if existing:
             conn.execute(
                 "UPDATE memory SET value = ?, importance = ?, updated_at = datetime('now') WHERE id = ?",
@@ -263,24 +283,28 @@ class DB:
             )
         else:
             conn.execute(
-                "INSERT INTO memory (id, type, key, value, importance) VALUES (?, ?, ?, ?, ?)",
-                (DB.new_id(), mem_type, key, value, importance)
+                "INSERT INTO memory (id, type, user_id, key, value, importance) VALUES (?, ?, ?, ?, ?, ?)",
+                (DB.new_id(), mem_type, user_id, key, value, importance)
             )
         conn.commit()
         conn.close()
 
     @staticmethod
-    def get_memories(mem_type=None):
+    def get_memories(mem_type=None, user_id=None):
         conn = get_connection()
+        conditions = []
+        params = []
         if mem_type:
-            rows = conn.execute(
-                "SELECT id, type, key, value, importance, access_count, created_at FROM memory WHERE type = ? ORDER BY importance DESC",
-                (mem_type,)
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT id, type, key, value, importance, access_count, created_at FROM memory ORDER BY importance DESC"
-            ).fetchall()
+            conditions.append("type = ?")
+            params.append(mem_type)
+        if user_id:
+            conditions.append("user_id = ?")
+            params.append(user_id)
+        where = " WHERE " + " AND ".join(conditions) if conditions else ""
+        rows = conn.execute(
+            f"SELECT id, type, key, value, importance, access_count, created_at FROM memory{where} ORDER BY importance DESC",
+            params
+        ).fetchall()
         conn.close()
         return [
             {"id": r[0], "type": r[1], "key": r[2], "value": r[3],
@@ -289,12 +313,18 @@ class DB:
         ]
 
     @staticmethod
-    def search_memory(query):
+    def search_memory(query, user_id=None):
         conn = get_connection()
-        rows = conn.execute(
-            "SELECT id, type, key, value, importance FROM memory WHERE key LIKE ? OR value LIKE ? ORDER BY importance DESC LIMIT 10",
-            (f"%{query}%", f"%{query}%")
-        ).fetchall()
+        if user_id:
+            rows = conn.execute(
+                "SELECT id, type, key, value, importance FROM memory WHERE (key LIKE ? OR value LIKE ?) AND user_id = ? ORDER BY importance DESC LIMIT 10",
+                (f"%{query}%", f"%{query}%", user_id)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, type, key, value, importance FROM memory WHERE key LIKE ? OR value LIKE ? ORDER BY importance DESC LIMIT 10",
+                (f"%{query}%", f"%{query}%")
+            ).fetchall()
         conn.close()
         return [{"id": r[0], "type": r[1], "key": r[2], "value": r[3], "importance": r[4]} for r in rows]
 

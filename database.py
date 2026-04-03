@@ -1,4 +1,5 @@
-import libsql_experimental as libsql
+import sqlite3
+import os
 import uuid
 import json
 from datetime import datetime
@@ -6,12 +7,11 @@ from config import Config
 
 
 def get_connection():
-    if Config.TURSO_DB_URL.startswith("libsql://"):
-        return libsql.connect(
-            Config.TURSO_DB_URL,
-            auth_token=Config.TURSO_AUTH_TOKEN
-        )
-    return libsql.connect(Config.TURSO_DB_URL)
+    db_path = Config.TURSO_DB_URL.replace('file:', '') if Config.TURSO_DB_URL.startswith('file:') else 'data/app.db'
+    os.makedirs(os.path.dirname(db_path) if os.path.dirname(db_path) else 'data', exist_ok=True)
+    conn = sqlite3.connect(db_path)
+    conn.execute("PRAGMA journal_mode=WAL")
+    return conn
 
 
 def init_db():

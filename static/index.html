@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AZURIEL AI - Guardian Intelligence</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.1/marked.min.js"></script>
+</head>
+<body>
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <div class="logo-icon">Az</div>
+                    <span class="logo-text">AZURIEL AI</span>
+                </div>
+                <button class="btn-icon" onclick="createNewChat()" title="New Chat">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </button>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="sidebar-label">Conversations</div>
+                <div id="conversation-list" class="conversation-list"></div>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="sidebar-label">Projects</div>
+                <div id="project-list" class="project-list"></div>
+            </div>
+
+            <div class="sidebar-footer">
+                <button class="sidebar-btn" onclick="showPanel('agents')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 6v6m11-7h-6m-6 0H1"/></svg>
+                    Agents
+                </button>
+                <button class="sidebar-btn" onclick="showPanel('memory')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 6v6l4 2"/></svg>
+                    Memory
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main">
+            <!-- Top Bar -->
+            <header class="topbar">
+                <button class="btn-icon mobile-menu" onclick="toggleSidebar()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+                <div class="topbar-title" id="topbar-title">New Chat</div>
+                <div class="topbar-status" id="topbar-status">
+                    <span class="status-dot active"></span>
+                    <span>Ready</span>
+                </div>
+            </header>
+
+            <!-- Chat Area -->
+            <div class="chat-area" id="chat-area">
+                <!-- Welcome Screen -->
+                <div class="welcome" id="welcome-screen">
+                    <div class="welcome-logo">Az</div>
+                    <h1>AZURIEL AI</h1>
+                    <p>Guardian Angel of Intelligence. With angelic wisdom and oceanic depth, I can build projects, write code, research topics, debug issues, and guide you through any challenge.</p>
+                    <div class="welcome-cards">
+                        <div class="welcome-card" onclick="setPrompt('Build me a full-stack React + Node.js blog application')">
+                            <div class="card-icon">&#9878;</div>
+                            <div class="card-text">Build a Project</div>
+                            <div class="card-desc">Full-stack apps, websites, APIs</div>
+                        </div>
+                        <div class="welcome-card" onclick="setPrompt('Write a Python web scraper that extracts data from any website')">
+                            <div class="card-icon">&#9998;</div>
+                            <div class="card-text">Write Code</div>
+                            <div class="card-desc">Any language, any framework</div>
+                        </div>
+                        <div class="welcome-card" onclick="setPrompt('Research the best tech stack for a startup SaaS application in 2025')">
+                            <div class="card-icon">&#9883;</div>
+                            <div class="card-text">Research</div>
+                            <div class="card-desc">Search, analyze, summarize</div>
+                        </div>
+                        <div class="welcome-card" onclick="setPrompt('Debug this error: TypeError: Cannot read property of undefined')">
+                            <div class="card-icon">&#9881;</div>
+                            <div class="card-text">Debug Code</div>
+                            <div class="card-desc">Find and fix bugs</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Messages Container -->
+                <div class="messages" id="messages"></div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="input-area">
+                <div class="input-container">
+                    <textarea
+                        id="message-input"
+                        placeholder="Send a message to AZURIEL AI..."
+                        rows="1"
+                        onkeydown="handleKeyDown(event)"
+                        oninput="autoResize(this)"
+                    ></textarea>
+                    <div class="input-actions">
+                        <button class="btn-icon" onclick="toggleSearchMode()" id="search-btn" title="Toggle web search">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        </button>
+                        <button class="send-btn" onclick="sendMessage()" id="send-btn">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="input-footer">
+                    <span id="agent-indicator">Orchestrator routes to the best agent automatically</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- Side Panel (Agents/Memory) -->
+        <aside class="side-panel" id="side-panel">
+            <div class="panel-header">
+                <h3 id="panel-title">Agents</h3>
+                <button class="btn-icon" onclick="closePanel()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="panel-content" id="panel-content"></div>
+        </aside>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

@@ -13,3 +13,8 @@ class Config:
     MAX_TOKENS = int(os.getenv("MAX_TOKENS", "4096"))
     PROJECTS_DIR = os.getenv("PROJECTS_DIR", "projects")
     DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    AI_PROVIDER = os.getenv("AI_PROVIDER", "ollama")  # "ollama" or "groq"
+    OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+    OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
+    UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
+    MAX_UPLOAD_SIZE = int(os.getenv("MAX_UPLOAD_SIZE", str(10 * 1024 * 1024)))  # 10MB

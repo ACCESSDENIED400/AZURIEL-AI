@@ -344,6 +344,12 @@ async function sendMessage() {
     setStatus('thinking', 'Thinking...');
     showThinking();
 
+    let fullMessage = message;
+    if (attachedFile && attachedFile.content) {
+        fullMessage = `${message}\n\n--- Attached File: ${attachedFile.filename} ---\n${attachedFile.content}`;
+        attachedFile = null;
+    }
+
     try {
         const res = await fetch(`${API}/api/chat`, {
             method: 'POST',
@@ -352,7 +358,7 @@ async function sendMessage() {
                 'Authorization': `Bearer ${localStorage.getItem('azuriel_token')}`
             },
             body: JSON.stringify({
-                message,
+                message: fullMessage,
                 conversation_id: currentConversationId,
                 search_mode: searchMode
             })
@@ -627,6 +633,35 @@ function showFileContent(el, content) {
     pre.style.cssText = 'margin-top:8px;font-size:12px;max-height:300px;overflow:auto;background:var(--code-bg);padding:12px;border-radius:8px';
     pre.innerHTML = `<code>${escapeHtml(content)}</code>`;
     el.appendChild(pre);
+}
+
+// --- File Upload ---
+let attachedFile = null;
+
+async function handleFileUpload(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        const res = await fetch(`${API}/api/upload`, {
+            method: 'POST',
+            headers: {'Authorization': `Bearer ${localStorage.getItem('azuriel_token')}`},
+            body: formData
+        });
+        const data = await res.json();
+        if (data.success) {
+            attachedFile = data;
+            const msgInput = document.getElementById('message-input');
+            msgInput.value = `[Attached: ${data.filename}]\n\n${msgInput.value}`;
+            document.getElementById('agent-indicator').textContent = `File attached: ${data.filename} (${(data.size/1024).toFixed(1)}KB)`;
+        }
+    } catch (err) {
+        console.error('Upload failed:', err);
+    }
+    input.value = '';
 }
 
 // --- Init ---

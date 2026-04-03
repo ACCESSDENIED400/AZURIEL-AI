@@ -329,8 +329,51 @@ def handle_message(data):
     })
 
 
+# --- File Upload API ---
+@app.route('/api/upload', methods=['POST'])
+def upload_file():
+    if 'file' not in request.files:
+        return jsonify({"error": "No file provided"}), 400
+
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({"error": "No file selected"}), 400
+
+    import uuid
+    os.makedirs(Config.UPLOAD_DIR, exist_ok=True)
+
+    ext = os.path.splitext(file.filename)[1]
+    safe_name = f"{uuid.uuid4().hex}{ext}"
+    save_path = os.path.join(Config.UPLOAD_DIR, safe_name)
+    file.save(save_path)
+
+    # Read file content for text files
+    content = ""
+    text_extensions = ['.py', '.js', '.html', '.css', '.json', '.txt', '.md', '.csv', '.xml', '.yaml', '.yml', '.sql', '.sh', '.bat', '.java', '.cpp', '.c', '.h', '.ts', '.tsx', '.jsx', '.php', '.rb', '.go', '.rs', '.swift', '.kt']
+
+    if ext.lower() in text_extensions:
+        try:
+            with open(save_path, 'r', encoding='utf-8', errors='ignore') as f:
+                content = f.read()
+        except:
+            content = "[Could not read file content]"
+    elif ext.lower() in ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp']:
+        content = f"[Image file: {file.filename} - {os.path.getsize(save_path)} bytes]"
+    else:
+        content = f"[Binary file: {file.filename} - {os.path.getsize(save_path)} bytes]"
+
+    return jsonify({
+        "success": True,
+        "filename": file.filename,
+        "saved_as": safe_name,
+        "size": os.path.getsize(save_path),
+        "content": content[:50000]
+    })
+
+
 if __name__ == '__main__':
     os.makedirs(Config.PROJECTS_DIR, exist_ok=True)
+    os.makedirs(Config.UPLOAD_DIR, exist_ok=True)
     os.makedirs('data', exist_ok=True)
     print("\n" + "=" * 50)
     print("  AZURIEL AI - Guardian Intelligence Platform")

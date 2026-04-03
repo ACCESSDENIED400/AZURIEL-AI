@@ -10,3 +10,4 @@ duckduckgo-search==7.5.3
 gunicorn==23.0.0
 gevent==25.4.1
 gevent-websocket==0.10.1
+ollama

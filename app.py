@@ -5,7 +5,7 @@ from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from flask_socketio import SocketIO, emit
 from config import Config
-from database import DB, init_db
+from database import DB, init_db, get_connection
 from agents.orchestrator import Orchestrator
 from tools.file_tools import FileTools
 from tools.web_search import WebSearchTool
@@ -58,7 +58,8 @@ def require_admin(f):
 @app.route('/api/auth/login', methods=['POST'])
 def api_login():
     data = request.json
-    return jsonify(login_user(data.get('username', ''), data.get('password', '')))
+    ip = request.remote_addr
+    return jsonify(login_user(data.get('username', ''), data.get('password', ''), ip_address=ip))
 
 
 @app.route('/api/auth/register', methods=['POST'])
@@ -71,6 +72,18 @@ def api_register():
 @require_admin
 def api_users():
     return jsonify(get_all_users())
+
+
+@app.route('/api/auth/registration', methods=['POST'])
+@require_admin
+def toggle_registration():
+    data = request.json
+    enabled = data.get('enabled', True)
+    conn = get_connection()
+    conn.execute("UPDATE settings SET value = ? WHERE key = 'registration_enabled'", ('true' if enabled else 'false',))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "registration_enabled": enabled})
 
 
 # --- Serve Frontend ---

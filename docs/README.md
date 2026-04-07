@@ -71,5 +71,3 @@ Push to GitHub and connect to Render. The `render.yaml` file handles configurati
 
 ## Default Superadmin
 
-- **Username**: mjzamora1998
-- **Password**: s@dm1n@1998!
